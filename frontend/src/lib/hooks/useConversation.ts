@@ -73,8 +73,6 @@ export function useConversation(conversationId: string): UseConversationReturn {
     setMessages((prev) => [...prev, optimisticMsg])
     setSending(true)
     setDiff(null)
-    setQuestions([])
-    setCompressed(false)
     setError("")
 
     try {
@@ -90,7 +88,8 @@ export function useConversation(conversationId: string): UseConversationReturn {
 
       if (res.plan) setPlan(res.plan)
       if (res.diff) setDiff(res.diff)
-      if (res.questions.length > 0) setQuestions(res.questions)
+      // Replace old questions with the new set (empty = no clarifications needed)
+      setQuestions(res.questions)
       if (res.compressed) setCompressed(true)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to send message."

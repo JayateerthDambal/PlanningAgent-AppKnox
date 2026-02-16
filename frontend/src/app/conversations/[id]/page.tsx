@@ -1,12 +1,14 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { motion } from "framer-motion"
+import { AnimatePresence, motion } from "framer-motion"
 import { useAuth } from "@/lib/auth"
 import { useConversation } from "@/lib/hooks/useConversation"
 import ChatPanel from "@/components/chat/ChatPanel"
 import PlanPanel from "@/components/plan/PlanPanel"
+import SummaryModal from "@/components/SummaryModal"
+import Toast from "@/components/Toast"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import {
@@ -14,6 +16,8 @@ import {
   Sparkles,
   Layers,
   Loader2,
+  ScrollText,
+  BrainCircuit,
 } from "lucide-react"
 
 export default function ConversationPage() {
@@ -35,11 +39,21 @@ export default function ConversationPage() {
     clearQuestions,
   } = useConversation(id)
 
+  const [summaryOpen, setSummaryOpen] = useState(false)
+  const [toastVisible, setToastVisible] = useState(false)
+
+  // Show compression toast whenever `compressed` flips to true
+  useEffect(() => {
+    if (compressed) setToastVisible(true)
+  }, [compressed])
+
   useEffect(() => {
     if (!user) router.replace("/login")
   }, [user, router])
 
   if (!user) return null
+
+  const hasMessages = messages.length > 0
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
@@ -79,9 +93,7 @@ export default function ConversationPage() {
             >
               <Layers className="h-3 w-3 text-primary" />
               <span className="text-xs text-muted-foreground">
-                {plan.title.length > 28
-                  ? plan.title.slice(0, 28) + "…"
-                  : plan.title}
+                {plan.title.length > 28 ? plan.title.slice(0, 28) + "…" : plan.title}
               </span>
               <span className="text-xs font-medium text-primary">v{plan.version}</span>
             </motion.div>
@@ -90,29 +102,58 @@ export default function ConversationPage() {
           {/* Spacer */}
           <div className="flex-1" />
 
-          {/* Sending indicator */}
-          {sending && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground"
-            >
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Agent is thinking…
-            </motion.div>
-          )}
+          {/* Compression indicator — persistent badge once triggered */}
+          <AnimatePresence>
+            {compressed && !sending && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.85 }}
+                className="flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-0.5"
+                title="Conversation history was compressed to stay within context limits"
+              >
+                <BrainCircuit className="h-3 w-3 text-primary" />
+                <span className="text-xs text-muted-foreground">Memory compressed</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          {/* Compressed notice */}
-          {compressed && !sending && (
-            <motion.span
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground"
-            >
-              Memory compressed
-            </motion.span>
-          )}
+          {/* Summary button — only available once there are messages */}
+          <AnimatePresence>
+            {hasMessages && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.85 }}
+              >
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1.5 px-2.5 text-xs"
+                  onClick={() => setSummaryOpen(true)}
+                  disabled={sending}
+                >
+                  <ScrollText className="h-3.5 w-3.5" />
+                  Summary
+                </Button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Sending indicator */}
+          <AnimatePresence>
+            {sending && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="flex items-center gap-1.5 text-xs text-muted-foreground"
+              >
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Agent is thinking…
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </header>
 
@@ -148,7 +189,7 @@ export default function ConversationPage() {
             />
           </motion.div>
 
-          {/* Right: Plan — hidden below lg, shown alongside chat on wide screens */}
+          {/* Right: Plan */}
           <motion.div
             initial={{ opacity: 0, x: 12 }}
             animate={{ opacity: 1, x: 0 }}
@@ -164,6 +205,20 @@ export default function ConversationPage() {
           </motion.div>
         </div>
       )}
+
+      {/* ── Summary modal ── */}
+      <SummaryModal
+        conversationId={id}
+        open={summaryOpen}
+        onClose={() => setSummaryOpen(false)}
+      />
+
+      {/* ── Compression toast ── */}
+      <Toast
+        message="Memory compressed to stay within context limits"
+        visible={toastVisible}
+        onDismiss={() => setToastVisible(false)}
+      />
     </div>
   )
 }

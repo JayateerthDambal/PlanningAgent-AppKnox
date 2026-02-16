@@ -9,12 +9,16 @@ interface ChatInputProps {
   onSend: (text: string) => Promise<void>
   disabled: boolean
   placeholder?: string
+  inject?: string // when set, replaces the textarea value and focuses it
+  onInjectConsumed?: () => void
 }
 
 export default function ChatInput({
   onSend,
   disabled,
   placeholder = "Message the agent…",
+  inject,
+  onInjectConsumed,
 }: ChatInputProps) {
   const [value, setValue] = useState("")
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -31,6 +35,14 @@ export default function ChatInput({
   useEffect(() => {
     if (!disabled) textareaRef.current?.focus()
   }, [disabled])
+
+  // When the parent injects a prefill value, load it and focus
+  useEffect(() => {
+    if (!inject) return
+    setValue(inject)
+    textareaRef.current?.focus()
+    onInjectConsumed?.()
+  }, [inject]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const canSend = value.trim().length > 0 && !disabled
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import type { Diff, Message, Plan } from "@/lib/types"
 import MessageBubble, { TypingBubble } from "./MessageBubble"
@@ -18,7 +18,17 @@ interface ChatPanelProps {
   onSend: (text: string) => Promise<void>
 }
 
-function EmptyChat() {
+const STARTERS = [
+  "I want to build a website",
+  "Help me plan a product launch",
+  "I need a learning roadmap for React",
+]
+
+interface EmptyChatProps {
+  onStarterClick: (text: string) => void
+}
+
+function EmptyChat({ onStarterClick }: EmptyChatProps) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -37,19 +47,16 @@ function EmptyChat() {
         </p>
       </div>
 
-      {/* Suggested starters */}
+      {/* Suggested starters — clickable now */}
       <div className="mt-2 flex flex-col gap-2 w-full max-w-xs">
-        {[
-          "I want to build a website",
-          "Help me plan a product launch",
-          "I need a learning roadmap for React",
-        ].map((prompt) => (
-          <div
+        {STARTERS.map((prompt) => (
+          <button
             key={prompt}
-            className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground"
+            onClick={() => onStarterClick(prompt)}
+            className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-foreground text-left"
           >
             {prompt}
-          </div>
+          </button>
         ))}
       </div>
     </motion.div>
@@ -65,6 +72,7 @@ export default function ChatPanel({
 }: ChatPanelProps) {
   const bottomRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const [injected, setInjected] = useState<string | undefined>()
 
   // Scroll to bottom whenever messages or sending state changes
   useEffect(() => {
@@ -79,6 +87,10 @@ export default function ChatPanel({
     -1
   )
 
+  const handlePrefill = (text: string) => {
+    setInjected(text)
+  }
+
   return (
     <div className="flex h-full flex-col overflow-hidden">
 
@@ -88,7 +100,7 @@ export default function ChatPanel({
         className="flex flex-1 flex-col overflow-y-auto px-4 py-6"
       >
         {!hasMessages ? (
-          <EmptyChat />
+          <EmptyChat onStarterClick={handlePrefill} />
         ) : (
           <div className="flex flex-col gap-4">
             <AnimatePresence initial={false}>
@@ -99,7 +111,10 @@ export default function ChatPanel({
                   {/* Clarification card appears right after the last assistant message */}
                   {i === lastAssistantIdx && questions.length > 0 && (
                     <div className="mt-3">
-                      <ClarificationCard questions={questions} />
+                      <ClarificationCard
+                        questions={questions}
+                        onSelect={handlePrefill}
+                      />
                     </div>
                   )}
                 </div>
@@ -139,6 +154,8 @@ export default function ChatPanel({
             ? "Reply to the agent…"
             : "Describe what you want to plan…"
         }
+        inject={injected}
+        onInjectConsumed={() => setInjected(undefined)}
       />
     </div>
   )
